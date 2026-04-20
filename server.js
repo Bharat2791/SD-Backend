@@ -54,16 +54,37 @@ const isAllowedOrigin = (origin) => {
   );
 };
 
-// ✅ SIMPLE WORKING CORS (REPLACE YOUR OLD ONE)
-app.use(cors({
-  origin: true,
-  credentials: true
-}));
+const corsOptions = {
+  origin(origin, callback) {
+    if (isAllowedOrigin(origin)) {
+      return callback(null, true);
+    }
+    console.warn(`⚠️  CORS blocked origin: ${origin}`);
+    return callback(new Error("Not allowed by CORS"));
+  },
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "Accept", "Origin"],
+  optionsSuccessStatus: 200,
+  maxAge: 86400,
+};
 
-app.options("*", cors());
+app.use((req, res, next) => {
+  const requestOrigin = req.get("origin");
+  if (isAllowedOrigin(requestOrigin) && requestOrigin) {
+    res.header("Access-Control-Allow-Origin", normalizeOrigin(requestOrigin));
+    res.header("Vary", "Origin");
+    res.header("Access-Control-Allow-Credentials", "true");
+  }
+  res.header("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,PATCH,OPTIONS");
+  res.header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, Accept, Origin");
+  if (req.method === "OPTIONS") {
+    return res.sendStatus(200);
+  }
+  next();
+});
 
 app.use(cors(corsOptions));
-app.options("*", cors(corsOptions)); 
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ limit: "50mb", extended: true }));
 app.use((req, res, next) => {
